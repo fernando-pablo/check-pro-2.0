@@ -14,8 +14,18 @@ import NonConformitySection from './NonConformitySection'
 import FormActions from './FormActions'
 import ChecklistItemRow from './ChecklistItemRow'
 
+const shiftOptions = [
+    '06:00 às 14:00',
+    '14:00 às 22:00',
+    '22:00 às 06:00'
+]
+
+const equipmentStatusOptions = ['Em funcionamento', 'Parado']
+
 const initialFormState = {
     collectorName: '',
+    shift: '',
+    equipmentOperationStatus: '',
     sectorId: '',
     equipmentId: '',
     responses: {},
@@ -39,6 +49,7 @@ export default function ChecklistForm() {
 
     const availableEquipments = useMemo(() => {
         if (!selectedSector) return []
+
         return selectedSector.equipments.filter(
             (equipment) => !collectedEquipmentIds.includes(equipment.id)
         )
@@ -58,9 +69,11 @@ export default function ChecklistForm() {
         )
     }, [form.responses])
 
-    function resetFormKeepingCollectorAndSector() {
+    function resetFormKeepingTopData() {
         setForm((prev) => ({
             collectorName: prev.collectorName,
+            shift: prev.shift,
+            equipmentOperationStatus: prev.equipmentOperationStatus,
             sectorId: prev.sectorId,
             equipmentId: '',
             responses: {},
@@ -73,6 +86,20 @@ export default function ChecklistForm() {
         setForm((prev) => ({
             ...prev,
             collectorName: event.target.value
+        }))
+    }
+
+    function handleShiftChange(event) {
+        setForm((prev) => ({
+            ...prev,
+            shift: event.target.value
+        }))
+    }
+
+    function handleEquipmentOperationStatusChange(event) {
+        setForm((prev) => ({
+            ...prev,
+            equipmentOperationStatus: event.target.value
         }))
     }
 
@@ -112,14 +139,17 @@ export default function ChecklistForm() {
 
     function handleValueChange(itemId, value) {
         const templateItem = checklistTemplate.find((item) => item.id === itemId)
+
         if (!templateItem) return
 
         if (templateItem.kind === 'measurement-auto-status') {
             const autoStatus = evaluateRule(value, templateItem.rule)
+
             updateResponse(itemId, {
                 value,
                 status: autoStatus
             })
+
             return
         }
 
@@ -131,16 +161,32 @@ export default function ChecklistForm() {
     }
 
     function handleNoteChange(value) {
-        setForm((prev) => ({ ...prev, note: value }))
+        setForm((prev) => ({
+            ...prev,
+            note: value
+        }))
     }
 
     function handleImageChange(file) {
-        setForm((prev) => ({ ...prev, image: file }))
+        setForm((prev) => ({
+            ...prev,
+            image: file
+        }))
     }
 
     function validateForm() {
         if (!form.collectorName.trim()) {
             alert('Informe o técnico responsável.')
+            return false
+        }
+
+        if (!form.shift) {
+            alert('Selecione o turno.')
+            return false
+        }
+
+        if (!form.equipmentOperationStatus) {
+            alert('Selecione se o equipamento está em funcionamento ou parado.')
             return false
         }
 
@@ -208,6 +254,8 @@ export default function ChecklistForm() {
             collectedAt: new Date().toISOString(),
             collectedDate: getCurrentDate(),
             collectorName: form.collectorName.trim(),
+            shift: form.shift,
+            equipmentOperationStatus: form.equipmentOperationStatus,
             sectorId: selectedSector.id,
             sectorName: selectedSector.name,
             equipmentId: selectedEquipment.id,
@@ -218,10 +266,13 @@ export default function ChecklistForm() {
         }
 
         const updatedCollections = saveWeekCollection(weekKey, payload)
-        setCollectedEquipmentIds(updatedCollections.map((item) => item.equipmentId))
+
+        setCollectedEquipmentIds(
+            updatedCollections.map((item) => item.equipmentId)
+        )
 
         alert('Checklist salvo com sucesso.')
-        resetFormKeepingCollectorAndSector()
+        resetFormKeepingTopData()
     }
 
     function handleExport() {
@@ -254,6 +305,40 @@ export default function ChecklistForm() {
                         />
                     </div>
 
+                    <div className="form-group">
+                        <label htmlFor="shift">Turno</label>
+                        <select
+                            id="shift"
+                            value={form.shift}
+                            onChange={handleShiftChange}
+                        >
+                            <option value="">Selecione</option>
+                            {shiftOptions.map((shift) => (
+                                <option key={shift} value={shift}>
+                                    {shift}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="form-group">
+                        <label htmlFor="equipmentOperationStatus">
+                            Status do equipamento
+                        </label>
+                        <select
+                            id="equipmentOperationStatus"
+                            value={form.equipmentOperationStatus}
+                            onChange={handleEquipmentOperationStatusChange}
+                        >
+                            <option value="">Selecione</option>
+                            {equipmentStatusOptions.map((status) => (
+                                <option key={status} value={status}>
+                                    {status}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
                     <SectorSelector
                         sectors={sectors}
                         value={form.sectorId}
@@ -277,7 +362,7 @@ export default function ChecklistForm() {
 
                     <div className="checklist-items">
                         {checklistTemplate.map((item) => (
-                            <ChecklistItemRow
+                        <ChecklistItemRow
                                 key={item.id}
                                 item={item}
                                 response={form.responses[item.id]}

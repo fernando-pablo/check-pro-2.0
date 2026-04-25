@@ -1,88 +1,161 @@
 import * as XLSX from 'xlsx'
 
 function getResponseValue(record, itemId) {
-    return record.responses?.[itemId]?.value ?? ''
+  return record.responses?.[itemId]?.value ?? ''
 }
 
 function getResponseStatus(record, itemId) {
-    return record.responses?.[itemId]?.status ?? ''
+  return record.responses?.[itemId]?.status ?? ''
 }
 
-function getNonConformities(record) {
-    const itemsMap = [
-        {
-            id: 'filtros-porta-painel',
-            label: 'Filtros da porta do painel limpos'
-        },
-        {
-            id: 'ruidos-anormais',
-            label: 'Ruídos anormais'
-        },
-        {
-            id: 'fixacao-componentes-partida',
-            label: 'Fixação dos componentes da partida'
-        },
-        {
-            id: 'aterramento-painel',
-            label: 'Aterramento elétrico do painel'
-        },
-        {
-            id: 'sinaleiros-botoes-painel',
-            label: 'Sinaleiros e botões do painel'
-        }
-    ]
+function getNcItems(record) {
+  const ncMap = [
+    {
+      id: 'filtros-porta-painel',
+      label: 'Filtros'
+    },
+    {
+      id: 'ruidos-anormais',
+      label: 'Ruídos'
+    },
+    {
+      id: 'fixacao-componentes-partida',
+      label: 'Fixação'
+    },
+    {
+      id: 'aterramento-painel',
+      label: 'Aterramento'
+    },
+    {
+      id: 'sinaleiros-botoes-painel',
+      label: 'Sinaleiros/Botões'
+    }
+  ]
 
-    const nonConformities = itemsMap
-        .filter((item) => getResponseStatus(record, item.id) === 'NC')
-        .map((item) => item.label)
+  return ncMap
+    .filter((item) => getResponseStatus(record, item.id) === 'NC')
+    .map((item) => item.label)
+}
 
-    return nonConformities.join('; ')
+function hasAnyNC(record) {
+  return (
+    getNcItems(record).length > 0 ||
+    getResponseStatus(record, 'corrente-saida') === 'NC'
+  )
+}
+
+function overallStatus(record) {
+  return hasAnyNC(record) ? 'Não Conforme' : 'Conforme'
 }
 
 export function exportWeekChecklistToExcel(weekLabel, records) {
-    if (!records.length) {
-        alert('Não existem registros para exportar nesta semana.')
-        return
+  if (!records.length) {
+    alert('Não existem registros para exportar.')
+    return
+  }
+
+  const coletasRows = records.map((record) => ({
+    Período: weekLabel,
+    Data: record.collectedDate,
+    'Técnico responsável': record.collectorName || '',
+    Turno: record.shift || '',
+    'Status do equipamento': record.equipmentOperationStatus || '',
+    Setor: record.sectorName,
+    Equipamento: record.equipmentName,
+
+    'Temp. chave alimentação (°C)': getResponseValue(
+      record,
+      'temp-chave-alimentacao'
+    ),
+    'Temp. chave partida (°C)': getResponseValue(
+      record,
+      'temp-chave-partida'
+    ),
+    'Temp. cabo saída (°C)': getResponseValue(record, 'temp-cabo-saida'),
+    'Temp. ambiente sala (°C)': getResponseValue(
+      record,
+      'temp-ambiente-sala'
+    ),
+    'Corrente saída equipamento (A)': getResponseValue(
+      record,
+      'corrente-saida'
+    ),
+
+    'Situação geral': overallStatus(record),
+    Observação: record.note || '',
+    Foto: record.imageName || ''
+  }))
+
+  const ncRows = records.filter(hasAnyNC).map((record) => ({
+    Data: record.collectedDate,
+    'Técnico responsável': record.collectorName || '',
+    Turno: record.shift || '',
+    Setor: record.sectorName,
+    Equipamento: record.equipmentName,
+    'Status do equipamento': record.equipmentOperationStatus || '',
+    'Itens NC': [
+      ...getNcItems(record),
+      ...(getResponseStatus(record, 'corrente-saida') === 'NC'
+        ? ['Corrente']
+        : [])
+    ].join('; '),
+    Observação: record.note || '',
+    'Status da ação': 'Aberta'
+  }))
+
+  const total = records.length
+  const ncCount = records.filter(hasAnyNC).length
+  const conformes = total - ncCount
+  const taxaConformidade = total
+    ? `${((conformes / total) * 100).toFixed(1)}%`
+    : '0%'
+
+  const resumoRows = [
+    {
+      Indicador: 'Período da semana',
+      Valor: weekLabel
+    },
+    {
+      Indicador: 'Equipamentos coletados',
+      Valor: total
+    },
+    {
+      Indicador: 'Equipamentos conformes',
+      Valor: conformes
+    },
+    {
+      Indicador: 'Equipamentos não conformes',
+      Valor: ncCount
+    },
+    {
+      Indicador: 'Taxa de conformidade',
+      Valor: taxaConformidade
     }
+  ]
 
-    const rows = records.map((record) => ({
-        'Período da semana': weekLabel,
-        'Data da coleta': record.collectedDate,
-        'Nome do coletor': record.collectorName,
-        Setor: record.sectorName,
-        Equipamento: record.equipmentName,
+  const workbook = XLSX.utils.book_new()
 
-        'Temperatura da chave de alimentação (°C)': getResponseValue(
-            record,
-            'temp-chave-alimentacao'
-        ),
-        'Temperatura da chave de partida (°C)': getResponseValue(
-            record,
-            'temp-chave-partida'
-        ),
-        'Temperatura do cabo de saída (°C)': getResponseValue(
-            record,
-            'temp-cabo-saida'
-        ),
-        'Temperatura ambiente da sala (°C)': getResponseValue(
-            record,
-            'temp-ambiente-sala'
-        ),
-        'Corrente de saída do equipamento (A)': getResponseValue(
-            record,
-            'corrente-saida'
-        ),
+  const wsColetas = XLSX.utils.json_to_sheet(coletasRows)
 
-        'Não conformidades': getNonConformities(record),
-        Observação: record.note || '',
-        Foto: record.imageName || ''
-    }))
+  const wsNC = XLSX.utils.json_to_sheet(
+    ncRows.length
+      ? ncRows
+      : [
+          {
+            Informação: 'Nenhuma não conformidade encontrada'
+          }
+        ]
+  )
 
-    const worksheet = XLSX.utils.json_to_sheet(rows)
-    const workbook = XLSX.utils.book_new()
+  const wsResumo = XLSX.utils.json_to_sheet(resumoRows)
 
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Checklist Semanal')
+  XLSX.utils.book_append_sheet(workbook, wsColetas, 'Coletas')
+  XLSX.utils.book_append_sheet(workbook, wsNC, 'Nao_Conformidades')
+  XLSX.utils.book_append_sheet(workbook, wsResumo, 'Resumo_Semanal')
 
-    const safeLabel = weekLabel.replaceAll('/', '-').replaceAll(' ', '_')
-    XLSX.writeFile(workbook, `checklist_semanal_${safeLabel}.xlsx`)
+  const fileName = `CheckPro2_Relatorio_${weekLabel
+    .replaceAll('/', '-')
+    .replaceAll(' ', '_')}.xlsx`
+
+  XLSX.writeFile(workbook, fileName)
 }
