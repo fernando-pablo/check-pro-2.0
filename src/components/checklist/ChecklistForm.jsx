@@ -10,7 +10,6 @@ import {
 import { exportWeekChecklistToExcel } from '../../services/exportService'
 import SectorSelector from './SectorSelector'
 import EquipmentSelector from './EquipmentSelector'
-import NonConformitySection from './NonConformitySection'
 import FormActions from './FormActions'
 import ChecklistItemRow from './ChecklistItemRow'
 
@@ -29,7 +28,7 @@ const initialFormState = {
     sectorId: '',
     equipmentId: '',
     responses: {},
-    note: '',
+    stoppedEquipmentObservation: '',
     image: null
 }
 
@@ -38,6 +37,7 @@ export default function ChecklistForm() {
     const [weekKey] = useState(getWeekKey())
     const [weekRange] = useState(getWeekRange())
     const [collectedEquipmentIds, setCollectedEquipmentIds] = useState([])
+    const [formMessage, setFormMessage] = useState(null)
 
     useEffect(() => {
         setCollectedEquipmentIds(getCollectedEquipmentIds(weekKey))
@@ -63,26 +63,39 @@ export default function ChecklistForm() {
         )
     }, [availableEquipments, form.equipmentId])
 
+    const isStopped = form.equipmentOperationStatus === 'Parado'
+
     const hasAnyNC = useMemo(() => {
         return Object.values(form.responses).some(
             (response) => response?.status === 'NC'
         )
     }, [form.responses])
 
+    function showMessage(type, text) {
+        setFormMessage({ type, text })
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+
+    function clearMessage() {
+        setFormMessage(null)
+    }
+
     function resetFormKeepingTopData() {
         setForm((prev) => ({
             collectorName: prev.collectorName,
             shift: prev.shift,
-            equipmentOperationStatus: prev.equipmentOperationStatus,
+            equipmentOperationStatus: '',
             sectorId: prev.sectorId,
             equipmentId: '',
             responses: {},
-            note: '',
+            stoppedEquipmentObservation: '',
             image: null
         }))
     }
 
     function handleCollectorChange(event) {
+        clearMessage()
+
         setForm((prev) => ({
             ...prev,
             collectorName: event.target.value
@@ -90,6 +103,8 @@ export default function ChecklistForm() {
     }
 
     function handleShiftChange(event) {
+        clearMessage()
+
         setForm((prev) => ({
             ...prev,
             shift: event.target.value
@@ -97,29 +112,40 @@ export default function ChecklistForm() {
     }
 
     function handleEquipmentOperationStatusChange(event) {
+        clearMessage()
+
+        const status = event.target.value
+
         setForm((prev) => ({
             ...prev,
-            equipmentOperationStatus: event.target.value
+            equipmentOperationStatus: status,
+            responses: status === 'Parado' ? {} : prev.responses
         }))
     }
 
     function handleSectorChange(event) {
+        clearMessage()
+
         setForm((prev) => ({
             ...prev,
             sectorId: event.target.value,
             equipmentId: '',
+            equipmentOperationStatus: '',
             responses: {},
-            note: '',
+            stoppedEquipmentObservation: '',
             image: null
         }))
     }
 
     function handleEquipmentChange(event) {
+        clearMessage()
+
         setForm((prev) => ({
             ...prev,
             equipmentId: event.target.value,
+            equipmentOperationStatus: '',
             responses: {},
-            note: '',
+            stoppedEquipmentObservation: '',
             image: null
         }))
     }
@@ -138,6 +164,8 @@ export default function ChecklistForm() {
     }
 
     function handleValueChange(itemId, value) {
+        clearMessage()
+
         const templateItem = checklistTemplate.find((item) => item.id === itemId)
 
         if (!templateItem) return
@@ -147,7 +175,8 @@ export default function ChecklistForm() {
 
             updateResponse(itemId, {
                 value,
-                status: autoStatus
+                status: autoStatus,
+                observation: autoStatus === 'NC' ? undefined : ''
             })
 
             return
@@ -157,52 +186,62 @@ export default function ChecklistForm() {
     }
 
     function handleStatusChange(itemId, status) {
-        updateResponse(itemId, { status })
+        clearMessage()
+
+        updateResponse(itemId, {
+            status,
+            observation: status === 'NC' ? undefined : ''
+        })
     }
 
-    function handleNoteChange(value) {
-        setForm((prev) => ({
-            ...prev,
-            note: value
-        }))
+    function handleObservationChange(itemId, observation) {
+        clearMessage()
+
+        updateResponse(itemId, { observation })
     }
 
-    function handleImageChange(file) {
+    function handleStoppedEquipmentObservationChange(event) {
+        clearMessage()
+
         setForm((prev) => ({
             ...prev,
-            image: file
+            stoppedEquipmentObservation: event.target.value
         }))
     }
 
     function validateForm() {
         if (!form.collectorName.trim()) {
-            alert('Informe o técnico responsável.')
+            showMessage('error', 'Informe o técnico responsável.')
             return false
         }
 
         if (!form.shift) {
-            alert('Selecione o turno.')
-            return false
-        }
-
-        if (!form.equipmentOperationStatus) {
-            alert('Selecione se o equipamento está em funcionamento ou parado.')
+            showMessage('error', 'Selecione o turno.')
             return false
         }
 
         if (!form.sectorId) {
-            alert('Selecione um setor.')
+            showMessage('error', 'Selecione um setor.')
             return false
         }
 
         if (!form.equipmentId) {
-            alert('Selecione um equipamento.')
+            showMessage('error', 'Selecione um equipamento.')
             return false
         }
 
         if (!selectedEquipment) {
-            alert('Equipamento inválido ou já coletado nesta semana.')
+            showMessage('error', 'Equipamento inválido ou já coletado nesta semana.')
             return false
+        }
+
+        if (!form.equipmentOperationStatus) {
+            showMessage('error', 'Selecione o status do equipamento.')
+            return false
+        }
+
+        if (isStopped) {
+            return true
         }
 
         for (const item of checklistTemplate) {
@@ -213,7 +252,7 @@ export default function ChecklistForm() {
                     item.kind === 'measurement-manual-status') &&
                 (!response?.value || String(response.value).trim() === '')
             ) {
-                alert(`Preencha o valor de: ${item.label}`)
+                showMessage('error', `Preencha o valor de: ${item.label}`)
                 return false
             }
 
@@ -222,7 +261,7 @@ export default function ChecklistForm() {
                     item.kind === 'status-only') &&
                 (!response?.status || String(response.status).trim() === '')
             ) {
-                alert(`Selecione C ou NC para: ${item.label}`)
+                showMessage('error', `Selecione C ou NC para: ${item.label}`)
                 return false
             }
 
@@ -230,14 +269,20 @@ export default function ChecklistForm() {
                 item.kind === 'measurement-auto-status' &&
                 (!response?.status || String(response.status).trim() === '')
             ) {
-                alert(`O status automático de ${item.label} não foi calculado.`)
+                showMessage('error', `O status automático de ${item.label} não foi calculado.`)
                 return false
             }
-        }
 
-        if (hasAnyNC && !form.note.trim()) {
-            alert('Observação é obrigatória quando houver qualquer NC.')
-            return false
+            if (
+                response?.status === 'NC' &&
+                (!response?.observation || !response.observation.trim())
+            ) {
+                showMessage(
+                    'error',
+                    `Informe a observação obrigatória para: ${item.label}`
+                )
+                return false
+            }
         }
 
         return true
@@ -260,8 +305,8 @@ export default function ChecklistForm() {
             sectorName: selectedSector.name,
             equipmentId: selectedEquipment.id,
             equipmentName: selectedEquipment.name,
-            responses: form.responses,
-            note: form.note,
+            responses: isStopped ? {} : form.responses,
+            stoppedEquipmentObservation: form.stoppedEquipmentObservation,
             imageName: form.image?.name || null
         }
 
@@ -271,7 +316,7 @@ export default function ChecklistForm() {
             updatedCollections.map((item) => item.equipmentId)
         )
 
-        alert('Checklist salvo com sucesso.')
+        showMessage('success', 'Checklist salvo com sucesso.')
         resetFormKeepingTopData()
     }
 
@@ -282,7 +327,17 @@ export default function ChecklistForm() {
 
     return (
         <form className="checklist-form" onSubmit={handleSubmit}>
+            {formMessage && (
+                <div className={`form-message form-message--${formMessage.type}`}>
+                    {formMessage.text}
+                </div>
+            )}
+
             <div className="card">
+                <div className="section-header">
+                    <h2>Dados da coleta</h2>
+                </div>
+
                 <div className="form-grid form-grid--top">
                     <div className="form-group">
                         <label>Data</label>
@@ -320,25 +375,15 @@ export default function ChecklistForm() {
                             ))}
                         </select>
                     </div>
+                </div>
+            </div>
 
-                    <div className="form-group">
-                        <label htmlFor="equipmentOperationStatus">
-                            Status do equipamento
-                        </label>
-                        <select
-                            id="equipmentOperationStatus"
-                            value={form.equipmentOperationStatus}
-                            onChange={handleEquipmentOperationStatusChange}
-                        >
-                            <option value="">Selecione</option>
-                            {equipmentStatusOptions.map((status) => (
-                                <option key={status} value={status}>
-                                    {status}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+            <div className="card">
+                <div className="section-header">
+                    <h2>Seleção do equipamento</h2>
+                </div>
 
+                <div className="form-grid form-grid--top">
                     <SectorSelector
                         sectors={sectors}
                         value={form.sectorId}
@@ -356,30 +401,85 @@ export default function ChecklistForm() {
             {selectedEquipment && (
                 <div className="card">
                     <div className="section-header">
-                        <h2>Checklist do equipamento</h2>
-                        <span className="badge">{selectedEquipment.name}</span>
+                        <div>
+                            <h2>Checklist do equipamento</h2>
+                            <p className="section-subtitle">{selectedEquipment.name}</p>
+                        </div>
+
+                        <span className="badge">{selectedEquipment.type}</span>
                     </div>
 
-                    <div className="checklist-items">
-                        {checklistTemplate.map((item) => (
-                        <ChecklistItemRow
-                                key={item.id}
-                                item={item}
-                                response={form.responses[item.id]}
-                                onValueChange={handleValueChange}
-                                onStatusChange={handleStatusChange}
-                            />
-                        ))}
+                    <div className="equipment-status-block">
+                        <label>Status do equipamento</label>
+
+                        <div className="status-toggle status-toggle--equipment">
+                            {equipmentStatusOptions.map((status) => (
+                                <button
+                                    key={status}
+                                    type="button"
+                                    className={`status-toggle__button ${form.equipmentOperationStatus === status
+                                            ? status === 'Parado'
+                                                ? 'status-toggle__button--active-nc'
+                                                : 'status-toggle__button--active-c'
+                                            : ''
+                                        }`}
+                                    onClick={() =>
+                                        handleEquipmentOperationStatusChange({
+                                            target: { value: status }
+                                        })
+                                    }
+                                >
+                                    <span className="status-toggle__marker" />
+                                    {status}
+                                </button>
+                            ))}
+                        </div>
                     </div>
+
+                    {isStopped && (
+                        <div className="stopped-equipment-box">
+                            <strong>Equipamento parado</strong>
+                            <p>
+                                O checklist técnico foi dispensado porque o equipamento está
+                                parado no momento da coleta.
+                            </p>
+
+                            <div className="form-group">
+                                <label htmlFor="stoppedEquipmentObservation">
+                                    Observação sobre a parada (opcional)
+                                </label>
+                                <textarea
+                                    id="stoppedEquipmentObservation"
+                                    rows="3"
+                                    value={form.stoppedEquipmentObservation}
+                                    onChange={handleStoppedEquipmentObservationChange}
+                                    placeholder="Ex.: equipamento em manutenção, standby, aguardando operação..."
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    {form.equipmentOperationStatus && (
+                        <div
+                            className={`checklist-content ${isStopped ? 'checklist-content--disabled' : ''
+                                }`}
+                        >
+                            <div className="checklist-items">
+                                {checklistTemplate.map((item) => (
+                                    <ChecklistItemRow
+                                        key={item.id}
+                                        item={item}
+                                        response={form.responses[item.id]}
+                                        disabled={isStopped}
+                                        onValueChange={handleValueChange}
+                                        onStatusChange={handleStatusChange}
+                                        onObservationChange={handleObservationChange}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                    )}
                 </div>
-            )}
-
-            {hasAnyNC && (
-                <NonConformitySection
-                    note={form.note}
-                    onNoteChange={handleNoteChange}
-                    onImageChange={handleImageChange}
-                />
             )}
 
             <FormActions onExport={handleExport} />
