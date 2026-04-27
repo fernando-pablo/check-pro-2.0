@@ -71,7 +71,17 @@ Próximas evoluções:
 
 ## Screenshots
 
-(Em breve)
+### Tela Inicial
+![Tela Inicial](./screenshots/home.png)
+
+### Checklist
+![Checklist](./screenshots/checklist.png)
+
+### Não Conformidades
+![NC](./screenshots/nao-conformidade.png)
+
+### Relatório Excel
+![Relatório](./screenshots/relatorio-excel.png)
 
 ---
 
