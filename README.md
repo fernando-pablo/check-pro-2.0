@@ -1,16 +1,81 @@
-# React + Vite
+# CheckPro 2.0
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Projeto desenvolvido para digitalização de rotinas de inspeção industrial, com foco em manutenção preditiva e gestão de não conformidades.
 
-Currently, two official plugins are available:
+## Demo Online
+https://check-pro-20.vercel.app/
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## Funcionalidades
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Checklist digital por setor e equipamento
+- Controle semanal de inspeções
+- Bloqueio de equipamentos já coletados na semana
+- Gestão de não conformidades
+- Observações obrigatórias para NC
+- Exportação de relatórios em Excel com 3 abas:
+  - Coletas
+  - Não conformidades
+  - Resumo semanal
 
-## Expanding the ESLint configuration
+---
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Setores implementados
+
+- Moenda
+- Caldeiras
+- Caldeira 1
+
+### Expansão prevista
+- Caldeira 2
+- ETA
+- Destilaria
+- Tratamento de caldo
+- Transformadores
+
+---
+
+## Tecnologias
+
+- React
+- Vite
+- JavaScript
+- XLSX
+- LocalStorage
+- Vercel
+
+---
+
+## Diferenciais do projeto
+
+- Arquitetura escalável orientada por dados
+- Templates reutilizáveis de checklist
+- Estrutura preparada para Firebase
+- Projeto voltado para cenário industrial real
+- Interface responsiva para uso em campo
+
+---
+
+## Roadmap
+
+Próximas evoluções:
+
+- Firebase
+- Login e controle de usuários
+- Dashboard de indicadores
+- Tendência preditiva
+- Gestão de ações corretivas
+
+---
+
+## Screenshots
+
+(Em breve)
+
+---
+
+## Autor
+
+Fernando Pablo Gomes de Oliveira  
+Desenvolvimento de Sistemas | Automação | Software Industrial
